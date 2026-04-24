@@ -1,0 +1,250 @@
+Option Explicit
+
+'Target workbook/sheet
+Private mTargetWB As Workbook
+Private mTargetWS As Worksheet
+
+'Current row where live typing writes
+Private currentRow As Long
+
+'Dynamic controls (IMPORTANT: WithEvents so Click/Change events work)
+Private lblTitle As MSForms.Label
+Private lblName As MSForms.Label, lblEmail As MSForms.Label, lblPhone As MSForms.Label, lblBatch As MSForms.Label
+
+Private WithEvents txtName As MSForms.TextBox
+Private WithEvents txtEmail As MSForms.TextBox
+Private WithEvents txtPhone As MSForms.TextBox
+Private WithEvents cmbBatch As MSForms.ComboBox
+
+Private WithEvents btnSubmit As MSForms.CommandButton
+Private WithEvents btnClear As MSForms.CommandButton
+Private WithEvents btnClose As MSForms.CommandButton
+
+'Layout constants
+Private Const MARGIN_L As Single = 16
+Private Const MARGIN_T As Single = 14
+Private Const GAP_Y As Single = 10
+Private Const GAP_X As Single = 10
+Private Const LABEL_W As Single = 70
+Private Const INPUT_W As Single = 240
+Private Const ROW_H As Single = 22
+Private Const BTN_W As Single = 80
+Private Const BTN_H As Single = 26
+Private Const TITLE_H As Single = 22
+
+Private Sub UserForm_Initialize()
+    'Write into the workbook where this VBA exists (open workbook)
+    Set mTargetWB = ThisWorkbook
+
+    'Ensure sheet exists
+    EnsureSheet mTargetWB
+    Set mTargetWS = mTargetWB.Worksheets("Student_Data")
+
+    'Pick next empty row
+    currentRow = mTargetWS.Cells(mTargetWS.Rows.Count, 1).End(xlUp).Row + 1
+    If currentRow < 2 Then currentRow = 2
+
+    BuildUI
+    AutoLayoutAndSize
+
+    txtName.SetFocus
+End Sub
+
+Private Sub BuildUI()
+    Me.Caption = "Student Entry Form"
+    Me.Font.Name = "Calibri"
+    Me.Font.Size = 11
+
+    'Title
+    Set lblTitle = Me.Controls.Add("Forms.Label.1")
+    With lblTitle
+        .Caption = "Student Entry"
+        .Font.Bold = True
+        .Left = MARGIN_L
+        .Top = MARGIN_T
+        .Width = LABEL_W + GAP_X + INPUT_W
+        .Height = TITLE_H
+    End With
+
+    'Name
+    Set lblName = AddLabel("Name", MARGIN_L, lblTitle.Top + lblTitle.Height + GAP_Y)
+    Set txtName = AddTextBox(MARGIN_L + LABEL_W + GAP_X, lblName.Top - 2)
+
+    'Email
+    Set lblEmail = AddLabel("Email", MARGIN_L, lblName.Top + ROW_H + GAP_Y)
+    Set txtEmail = AddTextBox(MARGIN_L + LABEL_W + GAP_X, lblEmail.Top - 2)
+
+    'Phone
+    Set lblPhone = AddLabel("Phone", MARGIN_L, lblEmail.Top + ROW_H + GAP_Y)
+    Set txtPhone = AddTextBox(MARGIN_L + LABEL_W + GAP_X, lblPhone.Top - 2)
+    txtPhone.MaxLength = 15
+
+    'Batch
+    Set lblBatch = AddLabel("Batch", MARGIN_L, lblPhone.Top + ROW_H + GAP_Y)
+    Set cmbBatch = Me.Controls.Add("Forms.ComboBox.1")
+    With cmbBatch
+        .Left = MARGIN_L + LABEL_W + GAP_X
+        .Top = lblBatch.Top - 2
+        .Width = INPUT_W
+        .Height = ROW_H
+        .Style = fmStyleDropDownList
+        .AddItem "GIR 90"
+        .AddItem "GIR 91"
+        .AddItem "GIR 92"
+        .AddItem "GIR 93"
+    End With
+
+    'Buttons
+    Set btnSubmit = Me.Controls.Add("Forms.CommandButton.1")
+    With btnSubmit
+        .Caption = "Submit"
+        .Width = BTN_W
+        .Height = BTN_H
+    End With
+
+    Set btnClear = Me.Controls.Add("Forms.CommandButton.1")
+    With btnClear
+        .Caption = "Clear"
+        .Width = BTN_W
+        .Height = BTN_H
+    End With
+
+    Set btnClose = Me.Controls.Add("Forms.CommandButton.1")
+    With btnClose
+        .Caption = "Close"
+        .Width = BTN_W
+        .Height = BTN_H
+    End With
+End Sub
+
+Private Function AddLabel(ByVal cap As String, ByVal x As Single, ByVal y As Single) As MSForms.Label
+    Dim l As MSForms.Label
+    Set l = Me.Controls.Add("Forms.Label.1")
+    With l
+        .Caption = cap
+        .Left = x
+        .Top = y
+        .Width = LABEL_W
+        .Height = ROW_H
+    End With
+    Set AddLabel = l
+End Function
+
+Private Function AddTextBox(ByVal x As Single, ByVal y As Single) As MSForms.TextBox
+    Dim t As MSForms.TextBox
+    Set t = Me.Controls.Add("Forms.TextBox.1")
+    With t
+        .Left = x
+        .Top = y
+        .Width = INPUT_W
+        .Height = ROW_H
+    End With
+    Set AddTextBox = t
+End Function
+
+Private Sub AutoLayoutAndSize()
+    Dim topBtns As Single
+    topBtns = cmbBatch.Top + ROW_H + 18
+
+    btnSubmit.Left = MARGIN_L
+    btnSubmit.Top = topBtns
+
+    btnClear.Left = btnSubmit.Left + BTN_W + 10
+    btnClear.Top = topBtns
+
+    btnClose.Left = btnClear.Left + BTN_W + 10
+    btnClose.Top = topBtns
+
+    Dim formW As Single, formH As Single
+    formW = MARGIN_L + LABEL_W + GAP_X + INPUT_W + MARGIN_L
+    formH = btnSubmit.Top + BTN_H + MARGIN_T + 8
+
+    Me.Width = formW + 18
+    Me.Height = formH + 18
+End Sub
+
+'========================
+' LIVE WRITE (while typing)
+'========================
+Private Sub txtName_Change():  LiveWrite: End Sub
+Private Sub txtEmail_Change(): LiveWrite: End Sub
+Private Sub txtPhone_Change(): LiveWrite: End Sub
+Private Sub cmbBatch_Change(): LiveWrite: End Sub
+
+Private Sub LiveWrite()
+    If mTargetWS Is Nothing Then Exit Sub
+
+    mTargetWS.Cells(currentRow, 1).Value = txtName.Value
+    mTargetWS.Cells(currentRow, 2).Value = txtEmail.Value
+    mTargetWS.Cells(currentRow, 3).Value = txtPhone.Value
+    mTargetWS.Cells(currentRow, 4).Value = cmbBatch.Value
+    'Don't keep changing timestamp every keystroke (cleaner)
+End Sub
+
+'========================
+' BUTTON EVENTS
+'========================
+Private Sub btnSubmit_Click()
+    If Not ValidateInputs Then Exit Sub
+
+    mTargetWS.Cells(currentRow, 1).Value = txtName.Value
+    mTargetWS.Cells(currentRow, 2).Value = txtEmail.Value
+    mTargetWS.Cells(currentRow, 3).Value = txtPhone.Value
+    mTargetWS.Cells(currentRow, 4).Value = cmbBatch.Value
+    mTargetWS.Cells(currentRow, 5).Value = Now
+
+    MsgBox "Saved in row " & currentRow & "!", vbInformation
+
+    'Move to next row for next entry
+    currentRow = currentRow + 1
+
+    ClearFields
+    txtName.SetFocus
+End Sub
+
+Private Sub btnClear_Click()
+    ClearFields
+    If Not mTargetWS Is Nothing Then mTargetWS.Range("A" & currentRow & ":E" & currentRow).ClearContents
+    txtName.SetFocus
+End Sub
+
+Private Sub btnClose_Click()
+    Unload Me
+End Sub
+
+Private Sub ClearFields()
+    txtName.Value = vbNullString
+    txtEmail.Value = vbNullString
+    txtPhone.Value = vbNullString
+    cmbBatch.Value = vbNullString
+End Sub
+
+Private Function ValidateInputs() As Boolean
+    ValidateInputs = False
+
+    If Trim$(txtName.Value) = "" Then
+        MsgBox "Please enter Name.", vbExclamation
+        txtName.SetFocus
+        Exit Function
+    End If
+
+    If Trim$(txtEmail.Value) = "" Then
+        MsgBox "Please enter Email.", vbExclamation
+        txtEmail.SetFocus
+        Exit Function
+    End If
+
+    If Trim$(txtPhone.Value) = "" Then
+        MsgBox "Please enter Phone.", vbExclamation
+        txtPhone.SetFocus
+        Exit Function
+    End If
+
+    If Trim$(cmbBatch.Value) = "" Then
+        MsgBox "Please select Batch.", vbExclamation
+        cmbBatch.SetFocus
+        Exit Function
+    End If
+
+    ValidateInputs = True
+End Function

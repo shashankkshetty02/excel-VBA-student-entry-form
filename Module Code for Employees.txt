@@ -1,0 +1,25 @@
+Option Explicit
+
+Public Sub OpenForm()
+    frmStudentEntry.Show
+End Sub
+
+Public Sub EnsureSheet(ByVal wb As Workbook)
+    Dim ws As Worksheet
+
+    On Error Resume Next
+    Set ws = wb.Worksheets("Student_Data")
+    On Error GoTo 0
+
+    If ws Is Nothing Then
+        Set ws = wb.Worksheets.Add(After:=wb.Worksheets(wb.Worksheets.Count))
+        ws.Name = "Student_Data"
+    End If
+
+    'Create headers if missing
+    If Len(CStr(ws.Range("A1").Value)) = 0 Then
+        ws.Range("A1:E1").Value = Array("Name", "Email", "Phone", "Batch", "Entry Time")
+        ws.Rows(1).Font.Bold = True
+        ws.Columns("A:E").ColumnWidth = 22
+    End If
+End Sub
